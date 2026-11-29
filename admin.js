@@ -7,7 +7,8 @@
   const when = t => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
   const ALL = [...Orders.STATUSES, 'Cancelled'];
   const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2400); };
-  let orders = [];
+  let orders = [], reqs = [];
+  const RALL = [...Requests.STATUSES, 'Closed'];
 
   if (Orders.live) {
     $('#pass').placeholder = 'Admin key';
@@ -18,7 +19,7 @@
 
   async function unlock() { $('#gate').hidden = true; $('#dash').hidden = false; $('#lock').hidden = false; await load(); }
   async function load() {
-    try { orders = await Orders.all(); render(); }
+    try { [orders, reqs] = await Promise.all([Orders.all(), Requests.all()]); render(); }
     catch (e) { toast('Could not load orders: ' + e.message); }
   }
   $('#gateForm').addEventListener('submit', async e => {
@@ -35,7 +36,7 @@
     $('#stats').innerHTML = [
       ['Orders', orders.length],
       ['To ship', orders.filter(o => o.status === 'Paid' || o.status === 'Packing').length],
-      ['Shipped', orders.filter(o => o.status === 'Shipped').length],
+      ['Open requests', reqs.filter(r => r.status !== 'Closed' && r.status !== 'Ordered').length],
       ['Test revenue', money(live.reduce((s, o) => s + o.total, 0))]
     ].map(([k, v]) => `<div class="stat"><small class="mono">${k}</small><b>${v}</b></div>`).join('');
     const list = orders.filter(o => (!f || o.status === f) && (!q || [o.id, o.customer?.name, o.customer?.email].join(' ').toLowerCase().includes(q)));
@@ -50,7 +51,43 @@
       <td><input class="trk-in" value="${esc(o.tracking)}" placeholder="Add tracking no." aria-label="Tracking number for ${esc(o.id)}"></td>
       <td><button class="del" title="Delete order" aria-label="Delete ${esc(o.id)}">✕</button></td>
     </tr>`).join('');
+    renderReqs();
   }
+  function renderReqs() {
+    const q = $('#q').value.trim().toLowerCase();
+    const list = reqs.filter(r => !q || [r.id, r.card, r.customer?.name, r.customer?.email].join(' ').toLowerCase().includes(q));
+    $('#reqNone').hidden = reqs.length > 0;
+    $('#reqRows').innerHTML = list.map(r => `<tr data-id="${esc(r.id)}">
+      <td><a class="oid" href="track.html?order=${encodeURIComponent(r.id)}" target="_blank" rel="noopener">${esc(r.id)}</a></td>
+      <td>${when(r.created)}</td>
+      <td>${esc(r.customer?.name || '—')}<small>${esc(r.customer?.email || '')}</small></td>
+      <td><b>${esc(r.card)}</b><small>${esc([r.set, r.condition].filter(Boolean).join(' · '))}</small>${r.notes ? `<small>“${esc(r.notes)}”</small>` : ''}</td>
+      <td>${r.budget ? 'up to ' + money(r.budget) : '—'}</td>
+      <td><select class="st s-${esc(r.status)}" aria-label="Status for ${esc(r.id)}">${RALL.map(s => `<option ${s === r.status ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
+      <td><input class="note-in" value="${esc(r.note)}" maxlength="300" placeholder="e.g. Found one for $45" aria-label="Note for ${esc(r.id)}"></td>
+      <td><button class="del" title="Delete request" aria-label="Delete ${esc(r.id)}">✕</button></td>
+    </tr>`).join('');
+  }
+  async function saveReq(id, patch, msg) {
+    try {
+      const r = await Requests.update(id, patch);
+      if (r) reqs = reqs.map(x => x.id === id ? r : x);
+      toast(msg);
+    } catch (e) { toast('Not saved: ' + e.message); }
+    render();
+  }
+  $('#reqRows').addEventListener('change', e => {
+    const id = e.target.closest('tr').dataset.id;
+    if (e.target.matches('.st')) saveReq(id, { status: e.target.value }, `${id} → ${e.target.value}`);
+    if (e.target.matches('.note-in')) saveReq(id, { note: e.target.value.trim() }, `Note saved for ${id}`);
+  });
+  $('#reqRows').addEventListener('click', async e => {
+    if (!e.target.matches('.del')) return;
+    const id = e.target.closest('tr').dataset.id;
+    if (!confirm(`Delete request ${id}? This cannot be undone.`)) return;
+    try { await Requests.remove(id); reqs = reqs.filter(r => r.id !== id); render(); }
+    catch (err) { toast('Not deleted: ' + err.message); }
+  });
   async function save(id, patch, msg) {
     try {
       const o = await Orders.update(id, patch);

@@ -15,7 +15,7 @@
 <div class="testbar">Admin</div>
 <header class="nav">
   <a href="index.html" class="brand" aria-label="Caden's Cards home"><img src="logo.svg" alt="Caden's Cards"></a>
-  <nav><a href="index.html#shop">Shop</a><a href="track.html">Track order</a><a href="#" id="lock" hidden>Lock</a></nav>
+  <nav><a href="index.html#shop">Shop</a><a href="request.html">Request a card</a><a href="track.html">Track order</a><a href="#" id="lock" hidden>Lock</a></nav>
 </header>
 <main class="wide">
   <section id="gate" class="narrow">
@@ -42,6 +42,13 @@
       <tbody id="rows"></tbody>
     </table></div>
     <p class="empty" id="none" hidden>No orders yet. Place a test order on the shop and it will show up here.</p>
+
+    <h1 class="page-title sub">Card requests</h1>
+    <div class="table-wrap"><table class="orders">
+      <thead><tr><th>Request</th><th>Sent</th><th>Customer</th><th>Card wanted</th><th>Budget</th><th>Status</th><th>Note to customer</th><th></th></tr></thead>
+      <tbody id="reqRows"></tbody>
+    </table></div>
+    <p class="empty" id="reqNone" hidden>No card requests yet.</p>
   </section>
 </main>
 <div class="toast" id="toast" role="status"></div>

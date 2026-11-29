@@ -187,7 +187,7 @@
     for (; rendered < end; rendered++) { const el = slabEl(list[rendered], fresh.length); fresh.push(el); frag.appendChild(el); }
     grid.appendChild(frag);
     requestAnimationFrame(() => requestAnimationFrame(() => fresh.forEach(el => el.classList.add('in'))));
-    $('#count').textContent = list.length ? `Showing ${rendered} of ${list.length} cards` : 'No cards match that search.';
+    $('#count').innerHTML = list.length ? `Showing ${rendered} of ${list.length} cards` : `No cards match that search. <a href="request.html?card=${encodeURIComponent(view.q.trim())}">Ask Caden to find it for you →</a>`;
     more.hidden = rendered >= list.length;
     more.textContent = `Show more · ${list.length - rendered} left`;
   }

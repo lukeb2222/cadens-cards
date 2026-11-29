@@ -14,13 +14,14 @@
 <div class="testbar">Order tracking</div>
 <header class="nav">
   <a href="index.html" class="brand" aria-label="Caden's Cards home"><img src="logo.svg" alt="Caden's Cards"></a>
-  <nav><a href="index.html#shop">Shop</a><a href="track.html">Track order</a></nav>
+  <nav><a href="index.html#shop">Shop</a><a href="request.html">Request a card</a><a href="track.html">Track order</a></nav>
 </header>
 <main class="narrow">
   <p class="eyebrow">Order tracking</p>
   <h1 class="page-title">Where's my order?</h1>
+  <p class="lede" style="margin-bottom:1.6rem">Enter an order number (starts with CC-) or a card request number (starts with CR-).</p>
   <form class="lookup" id="lookup">
-    <input id="orderInput" placeholder="Order number, e.g. CC-AB12CD" aria-label="Order number" autocomplete="off" required>
+    <input id="orderInput" placeholder="Order or request number, e.g. CC-AB12CD" aria-label="Order or request number" autocomplete="off" required>
     <button class="btn">Track</button>
   </form>
   <div id="result"></div>
@@ -35,21 +36,37 @@
   const when = t => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
   const NOTE = { Paid: 'Payment received. Caden has your order.', Packing: 'Your cards are being sleeved and packed.', Shipped: 'On the way to you.', Delivered: 'Delivered. Enjoy the pulls!', Cancelled: 'This order was cancelled.' };
   if (Orders.live) document.querySelector('.testbar').textContent = 'Payments are in sandbox test mode';
+  const RNOTE = { New: 'Caden has your request and will start looking soon.', Searching: 'Caden is hunting for your card.', Found: 'Found it! Check the note from Caden below.', Ordered: 'Your card has been ordered for you.', Closed: 'This request is closed.' };
+  const steps = (list, o) => {
+    const step = list.indexOf(o.status);
+    return `<ol class="steps">${list.map((s, i) => {
+      const h = [...o.history].reverse().find(x => x.status === s);
+      return `<li class="${i <= step ? 'done' : ''} ${i === step ? 'now' : ''}"><i></i><b>${s}</b><small>${h && i <= step ? when(h.at) : ''}</small></li>`;
+    }).join('')}</ol>`;
+  };
   async function show(id) {
-    const box = $('#result');
+    const box = $('#result'), isReq = /^CR-/i.test(id.trim());
     let o;
-    try { o = await Orders.get(id); }
+    try { o = await (isReq ? Requests : Orders).get(id); }
     catch { box.innerHTML = '<div class="panel"><p>Could not reach the order system. Please try again in a moment.</p></div>'; return; }
-    if (!o) { box.innerHTML = `<div class="panel"><p>No order found with number <b>${esc(id)}</b>. Check the number on your confirmation and try again.</p></div>`; return; }
-    const step = Orders.STATUSES.indexOf(o.status), cancelled = o.status === 'Cancelled';
-    box.innerHTML = `<div class="panel">
-      <div class="order-top"><div><small class="mono">Order</small><h2>${esc(o.id)}</h2><small class="mono">Placed ${when(o.created)}</small></div>
-      <span class="status s-${esc(o.status)}">${esc(o.status)}</span></div>
+    if (!o) { box.innerHTML = `<div class="panel"><p>Nothing found with number <b>${esc(id)}</b>. Check the number on your confirmation and try again.</p></div>`; return; }
+    const off = o.status === 'Cancelled' || o.status === 'Closed';
+    const top = label => `<div class="order-top"><div><small class="mono">${label}</small><h2>${esc(o.id)}</h2><small class="mono">Placed ${when(o.created)}</small></div>
+      <span class="status s-${esc(o.status)}">${esc(o.status)}</span></div>`;
+    if (isReq) {
+      box.innerHTML = `<div class="panel">${top('Card request')}
+        <p class="order-note">${RNOTE[o.status] || ''}</p>
+        ${off ? '' : steps(Requests.STATUSES, o)}
+        ${o.note ? `<div class="caden-note"><small class="mono">Note from Caden</small><p>${esc(o.note)}</p></div>` : ''}
+        <div class="lines"><div class="oline"><span>Card</span><b>${esc(o.card)}</b></div>
+        ${o.set ? `<div class="oline"><span>Set / number</span><b>${esc(o.set)}</b></div>` : ''}
+        <div class="oline"><span>Condition</span><b>${esc(o.condition || 'Any')}</b></div>
+        ${o.budget ? `<div class="oline"><span>Budget</span><b>up to ${money(o.budget)}</b></div>` : ''}</div></div>`;
+      return;
+    }
+    box.innerHTML = `<div class="panel">${top('Order')}
       <p class="order-note">${NOTE[o.status] || ''}</p>
-      ${cancelled ? '' : `<ol class="steps">${Orders.STATUSES.map((s, i) => {
-        const h = [...o.history].reverse().find(x => x.status === s);
-        return `<li class="${i <= step ? 'done' : ''} ${i === step ? 'now' : ''}"><i></i><b>${s}</b><small>${h && i <= step ? when(h.at) : ''}</small></li>`;
-      }).join('')}</ol>`}
+      ${off ? '' : steps(Orders.STATUSES, o)}
       ${o.tracking ? `<p class="trk mono">Tracking number: <b>${esc(o.tracking)}</b></p>` : ''}
       <div class="lines">${o.items.map(i => `<div class="oline"><span>${esc(i.qty)} × ${esc(i.name)}</span><b>${money(i.price * i.qty)}</b></div>`).join('')}
       <div class="oline"><span>Shipping</span><b>${o.shipping ? money(o.shipping) : 'Free'}</b></div>

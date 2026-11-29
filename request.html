@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request a card — Caden's Cards</title>
+<meta name="description" content="Can't find the card you want? Tell Caden and he'll track it down and order it for you.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Chakra+Petch:ital,wght@1,700&family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="page">
+<div class="spot" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+<div class="testbar">Card requests · No payment is taken on this form</div>
+<header class="nav">
+  <a href="index.html" class="brand" aria-label="Caden's Cards home"><img src="logo.svg" alt="Caden's Cards"></a>
+  <nav><a href="index.html#shop">Shop</a><a href="request.html">Request a card</a><a href="track.html">Track order</a></nav>
+</header>
+<main class="narrow">
+  <p class="eyebrow">Card requests</p>
+  <h1 class="page-title">Want a card we don't have?</h1>
+  <p class="lede">Tell Caden which card you're after. He'll hunt it down, send you a price, and order it for you if you're happy with it. Asking is free.</p>
+
+  <form class="req-form panel" id="reqForm" novalidate>
+    <label class="full">Which card? <span>required</span>
+      <input name="card" required maxlength="120" placeholder="e.g. Mega Darkrai ex" autocomplete="off">
+    </label>
+    <label>Set or card number <span>if you know it</span>
+      <input name="set" maxlength="120" placeholder="e.g. Pitch Black 116/84" autocomplete="off">
+    </label>
+    <label>Condition
+      <select name="condition">
+        <option>Any condition</option>
+        <option>Near Mint or better</option>
+        <option>Graded 9</option>
+        <option>Graded 10</option>
+      </select>
+    </label>
+    <label>Most you'd pay (USD) <span>optional</span>
+      <input name="budget" type="number" min="0" max="100000" step="1" placeholder="e.g. 80" inputmode="decimal">
+    </label>
+    <label>Your name <span>required</span>
+      <input name="name" required maxlength="120" autocomplete="name">
+    </label>
+    <label class="full">Email <span>required — so Caden can reply</span>
+      <input name="email" type="email" required maxlength="200" autocomplete="email">
+    </label>
+    <label class="full">Anything else? <span>optional</span>
+      <textarea name="notes" rows="3" maxlength="600" placeholder="Language, specific artwork, a deadline…"></textarea>
+    </label>
+    <p class="form-err full" id="reqErr" role="alert"></p>
+    <div class="full form-foot">
+      <button class="btn" id="reqBtn">Send request</button>
+      <small class="mono">Your name and email are encrypted so only Caden can read them.</small>
+    </div>
+  </form>
+
+  <div class="panel done-panel" id="reqDone" hidden>
+    <p class="eyebrow">Request sent</p>
+    <h2>Caden's on the hunt.</h2>
+    <p>Your request number — save it to check on your card:</p>
+    <div class="order-no" id="reqId"></div>
+    <div class="cta">
+      <a class="btn" id="reqTrack" href="track.html">Check status</a>
+      <a class="btn ghost" href="request.html">Request another</a>
+    </div>
+  </div>
+</main>
+<script src="config.js"></script>
+<script src="orders.js"></script>
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const form = $('#reqForm'), err = $('#reqErr'), btn = $('#reqBtn');
+  const pre = new URLSearchParams(location.search).get('card');
+  if (pre) form.card.value = pre.slice(0, 120);
+  form.addEventListener('input', () => { err.textContent = ''; });
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const v = n => form[n].value.trim();
+    if (!v('card')) { err.textContent = 'Tell us which card you want.'; form.card.focus(); return; }
+    if (!v('name')) { err.textContent = 'Add your name.'; form.name.focus(); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('email'))) { err.textContent = 'Add a valid email so Caden can reply.'; form.email.focus(); return; }
+    const budget = Math.max(0, Math.min(100000, +v('budget') || 0));
+    btn.disabled = true; btn.textContent = 'Sending…';
+    try {
+      const r = await Requests.create({ card: v('card'), set: v('set'), condition: v('condition'), budget, notes: v('notes'), customer: { name: v('name'), email: v('email') } });
+      $('#reqId').textContent = r.id;
+      $('#reqTrack').href = 'track.html?order=' + r.id;
+      form.hidden = true; $('#reqDone').hidden = false;
+      $('#reqDone').scrollIntoView({ block: 'center' });
+    } catch {
+      err.textContent = 'Could not send your request. Check your connection and try again.';
+      btn.disabled = false; btn.textContent = 'Send request';
+    }
+  });
+  addEventListener('pointermove', e => { document.documentElement.style.setProperty('--px', e.clientX + 'px'); document.documentElement.style.setProperty('--py', e.clientY + 'px'); });
+})();
+</script>
+</body>
+</html>
