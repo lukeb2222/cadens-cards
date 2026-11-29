@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caden's Cards — Singles, slabs & sealed</title>
+<meta name="description" content="Caden's Cards: hand-picked Pokémon TCG singles, graded slabs and sealed product.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Chakra+Petch:ital,wght@1,700&family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo" viewBox="30 8 260 188">
+    <g transform="translate(112 14)"><polygon points="20,0 96,0 96,104 76,128 0,128 0,24" fill="#0f0c1c" stroke="#f2ecdf" stroke-width="3"/><polygon points="6,30 60,6 40,34 78,22 30,58" fill="#f2ecdf"/><polygon points="14,74 48,60 84,74 48,86" fill="#35e6ff"/><polygon points="44,73 48,66 52,73 48,80" fill="#07060d"/><polygon points="0,104 12,116 24,104 36,116 48,104 60,116 72,104 84,116 96,104 76,128 0,128" fill="#ff2d4f"/></g>
+    <text x="160" y="178" text-anchor="middle" font-family="'Chakra Petch','Arial Narrow',sans-serif" font-style="italic" font-weight="700" font-size="30" fill="#f2ecdf" letter-spacing="3">CADEN'S CARDS</text>
+    <rect x="62" y="188" width="196" height="3" fill="#ff2d4f"/>
+  </symbol>
+</svg>
+
+<canvas id="fx" aria-hidden="true"></canvas>
+<div class="spot" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+<div class="cursor" aria-hidden="true"><i></i></div>
+
+<div class="testbar">TEST MODE · Sandbox checkout · No real charges are made</div>
+
+<header class="nav">
+  <a href="#top" class="brand" aria-label="Caden's Cards home"><svg><use href="#logo"/></svg></a>
+  <nav>
+    <a href="#shop">Shop</a>
+    <a href="#vault">The Vault</a>
+    <a href="#rip">Rip a pack</a>
+  </nav>
+  <button class="cart-btn magnet" id="cartBtn" aria-label="Open cart">Cart <span id="cartCount">0</span></button>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">Singles · Slabs · Sealed — est. 2026</p>
+      <h1 class="kinetic" aria-label="Caden's Cards"><span class="line">CADEN'S</span><span class="line out">CARDS</span></h1>
+      <p class="lede">Hand-picked Pokémon cards from Caden's own binder. Every card checked, sleeved and shipped like it's a ten.</p>
+      <div class="cta">
+        <a href="#shop" class="btn magnet">Shop the binder</a>
+        <a href="#rip" class="btn ghost magnet">Rip a pack</a>
+      </div>
+      <p class="hint">Move your mouse — everything here catches the light.</p>
+    </div>
+    <div class="fan" id="fan" aria-hidden="true"></div>
+  </section>
+
+  <div class="marquee" aria-hidden="true"><div class="track" id="track"></div></div>
+
+  <section class="shop" id="shop">
+    <div class="sec-head reveal">
+      <h2>The binder</h2>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section class="vault" id="vault">
+    <div class="vault-copy reveal">
+      <p class="eyebrow">The Vault · card of the month</p>
+      <h2 id="vaultName"></h2>
+      <p id="vaultDesc"></p>
+      <dl class="specs" id="vaultSpecs"></dl>
+      <div class="cta">
+        <button class="btn magnet" id="vaultAdd"></button>
+      </div>
+      <p class="hint">Drag the slab to spin it.</p>
+    </div>
+    <div class="stage reveal">
+      <div class="halo"></div>
+      <div class="spin" id="spin"></div>
+    </div>
+  </section>
+
+  <section class="rip" id="rip">
+    <div class="sec-head reveal">
+      <h2>Rip a pack</h2>
+      <p>Drag across the top of the pack to tear it open and see which card Caden picks for you.</p>
+    </div>
+    <div class="rip-stage reveal">
+      <div class="pack" id="pack">
+        <div class="pack-card" id="packCard"></div>
+        <div class="pack-body">
+          <svg class="pack-logo"><use href="#logo"/></svg>
+          <span>BOOSTER · 1 CARD</span>
+        </div>
+        <div class="pack-top"><span>← DRAG TO RIP →</span></div>
+      </div>
+      <div class="rip-result" id="ripResult"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <svg class="foot-logo"><use href="#logo"/></svg>
+  <p>Caden's Cards is an independent seller and is not affiliated with, sponsored or endorsed by Nintendo, Creatures Inc., GAME FREAK or The Pokémon Company. Pokémon and card names are trademarks of their owners.</p>
+  <p class="mono">Checkout is in sandbox test mode.</p>
+</footer>
+
+<aside class="drawer" id="drawer" aria-label="Cart" aria-hidden="true">
+  <div class="drawer-head">
+    <h3>Your cart</h3>
+    <button id="cartClose" aria-label="Close cart">✕</button>
+  </div>
+  <div class="drawer-items" id="cartItems"></div>
+  <div class="drawer-foot" id="cartFoot">
+    <div class="row"><span>Subtotal</span><b id="subT"></b></div>
+    <div class="row"><span>Shipping</span><b id="shipT"></b></div>
+    <div class="row total"><span>Total</span><b id="totT"></b></div>
+    <p class="sandbox-note">Sandbox mode — pay with a PayPal sandbox account, or run a simulated test order.</p>
+    <div id="paypal-buttons"></div>
+    <button class="btn sim" id="simPay">Simulate test payment</button>
+  </div>
+</aside>
+<div class="scrim" id="scrim"></div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="modal-card">
+    <p class="eyebrow">Test order confirmed</p>
+    <h3>Gem mint. 10/10.</h3>
+    <p>Order <b id="orderId"></b> went through the sandbox. No money moved.</p>
+    <button class="btn" id="modalClose">Keep browsing</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="products.js"></script>
+<script src="app.js"></script>
+<script src="https://www.paypal.com/sdk/js?client-id=sb&currency=USD&components=buttons" async onload="window.mountPayPal&&mountPayPal()" onerror="document.body.classList.add('no-pp')"></script>
+</body>
+</html>
