@@ -22,10 +22,11 @@
     <p class="eyebrow">Caden only</p>
     <h1 class="page-title">Admin</h1>
     <form class="lookup" id="gateForm">
-      <input id="pass" type="password" placeholder="Passcode" aria-label="Passcode" autocomplete="off" required>
+      <input id="email" type="email" placeholder="Email" aria-label="Email" autocomplete="username" hidden>
+      <input id="pass" type="password" placeholder="Passcode" aria-label="Passcode or password" autocomplete="current-password" required>
       <button class="btn">Unlock</button>
     </form>
-    <p class="hint" id="gateMsg">Test passcode is set at the top of admin.js.</p>
+    <p class="hint" id="gateMsg">Test passcode is set in config.js.</p>
   </section>
   <section id="dash" hidden>
     <p class="eyebrow">Admin dashboard</p>
@@ -34,6 +35,7 @@
     <div class="tools">
       <input id="q" type="search" placeholder="Search order number, name or email…" aria-label="Search orders">
       <select id="filter" aria-label="Filter by status"><option value="">All statuses</option></select>
+      <button class="chip" id="refresh" type="button">Refresh</button>
     </div>
     <div class="table-wrap"><table class="orders">
       <thead><tr><th>Order</th><th>Placed</th><th>Customer</th><th>Items</th><th>Total</th><th>Status</th><th>Tracking no.</th><th></th></tr></thead>
@@ -43,6 +45,7 @@
   </section>
 </main>
 <div class="toast" id="toast" role="status"></div>
+<script src="config.js"></script>
 <script src="orders.js"></script>
 <script src="admin.js"></script>
 </body>

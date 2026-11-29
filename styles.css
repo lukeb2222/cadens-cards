@@ -321,3 +321,6 @@ main.wide>section.narrow{max-width:760px}
 .modal-card .btn.line-btn{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink);margin-left:.4rem}
 .foot a{color:var(--bone);text-decoration:underline;text-underline-offset:3px}
 @media (max-width:600px){.steps{grid-template-columns:1fr 1fr;row-gap:1.4rem}}
+
+.lookup input[hidden]{display:none}
+.tools .chip{color:var(--bone)}

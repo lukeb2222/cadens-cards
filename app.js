@@ -322,12 +322,15 @@
   addEventListener('keydown', e => { if (e.key === 'Escape') { openCart(false); $('#modal').classList.remove('show'); } });
 
   /* ---------- sandbox checkout ---------- */
-  function orderDone(payment) {
-    const order = Orders.create({
+  async function orderDone(payment) {
+    let order;
+    try {
+      order = await Orders.create({
       items: Object.entries(cart).map(([id, q]) => { const p = byId(id); return { id, name: p.name, set: p.set, qty: q, price: p.price }; }),
       subtotal: subtotal(), shipping: shipping(), total: total(), payment,
       customer: { name: $('#custName').value.trim(), email: $('#custEmail').value.trim() }
-    });
+      });
+    } catch (e) { toast('Could not save your order — please try again'); throw e; }
     cart = {}; renderCart(); openCart(false);
     $('#orderId').textContent = order.id;
     $('#trackLink').href = 'track.html?order=' + order.id;
@@ -358,7 +361,7 @@
   $('#simPay').addEventListener('click', () => {
     if (!Object.keys(cart).length) return;
     const b = $('#simPay'); b.textContent = 'Processing test payment…'; b.disabled = true;
-    setTimeout(() => { b.textContent = 'Simulate test payment'; b.disabled = false; orderDone('Simulated test payment'); }, 1100);
+    setTimeout(() => { orderDone('Simulated test payment').catch(() => {}).finally(() => { b.textContent = 'Simulate test payment'; b.disabled = false; }); }, 1100);
   });
   $('#modalClose').addEventListener('click', () => $('#modal').classList.remove('show'));
 

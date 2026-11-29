@@ -25,6 +25,7 @@
   </form>
   <div id="result"></div>
 </main>
+<script src="config.js"></script>
 <script src="orders.js"></script>
 <script>
 (() => {
@@ -33,8 +34,12 @@
   const money = n => '$' + Number(n).toFixed(2);
   const when = t => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
   const NOTE = { Paid: 'Payment received. Caden has your order.', Packing: 'Your cards are being sleeved and packed.', Shipped: 'On the way to you.', Delivered: 'Delivered. Enjoy the pulls!', Cancelled: 'This order was cancelled.' };
-  function show(id) {
-    const o = Orders.get(id), box = $('#result');
+  if (Orders.live) document.querySelector('.testbar').textContent = 'Payments are in sandbox test mode';
+  async function show(id) {
+    const box = $('#result');
+    let o;
+    try { o = await Orders.get(id); }
+    catch { box.innerHTML = '<div class="panel"><p>Could not reach the order system. Please try again in a moment.</p></div>'; return; }
     if (!o) { box.innerHTML = `<div class="panel"><p>No order found with number <b>${esc(id)}</b>. Check the number on your confirmation and try again.</p></div>`; return; }
     const step = Orders.STATUSES.indexOf(o.status), cancelled = o.status === 'Cancelled';
     box.innerHTML = `<div class="panel">
@@ -46,14 +51,14 @@
         return `<li class="${i <= step ? 'done' : ''} ${i === step ? 'now' : ''}"><i></i><b>${s}</b><small>${h && i <= step ? when(h.at) : ''}</small></li>`;
       }).join('')}</ol>`}
       ${o.tracking ? `<p class="trk mono">Tracking number: <b>${esc(o.tracking)}</b></p>` : ''}
-      <div class="lines">${o.items.map(i => `<div class="oline"><span>${i.qty} × ${esc(i.name)}</span><b>${money(i.price * i.qty)}</b></div>`).join('')}
+      <div class="lines">${o.items.map(i => `<div class="oline"><span>${esc(i.qty)} × ${esc(i.name)}</span><b>${money(i.price * i.qty)}</b></div>`).join('')}
       <div class="oline"><span>Shipping</span><b>${o.shipping ? money(o.shipping) : 'Free'}</b></div>
       <div class="oline total"><span>Total</span><b>${money(o.total)}</b></div></div></div>`;
   }
   $('#lookup').addEventListener('submit', e => { e.preventDefault(); const id = $('#orderInput').value.trim().toUpperCase(); history.replaceState(null, '', '?order=' + encodeURIComponent(id)); show(id); });
   const pre = new URLSearchParams(location.search).get('order');
   if (pre) { $('#orderInput').value = pre.toUpperCase(); show(pre); }
-  addEventListener('storage', () => { const id = $('#orderInput').value.trim(); if (id && $('#result').innerHTML) show(id); });
+  addEventListener('storage', () => { if (Orders.live) return; const id = $('#orderInput').value.trim(); if (id && $('#result').innerHTML) show(id); });
   addEventListener('pointermove', e => { document.documentElement.style.setProperty('--px', e.clientX + 'px'); document.documentElement.style.setProperty('--py', e.clientY + 'px'); });
 })();
 </script>
