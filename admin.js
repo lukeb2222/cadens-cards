@@ -1,5 +1,5 @@
-// Admin dashboard. In test mode it unlocks with the passcode in config.js;
-// once the database is connected it uses Caden's real email + password login.
+// Admin dashboard. Unlocks with Caden's private admin key (admin-key.txt).
+// In test mode (no adminPub in config.js) it unlocks with the test passcode instead.
 (() => {
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10,9 +10,8 @@
   let orders = [];
 
   if (Orders.live) {
-    $('#email').hidden = false; $('#email').required = true;
-    $('#pass').placeholder = 'Password';
-    $('#gateMsg').textContent = 'Sign in with the admin account.';
+    $('#pass').placeholder = 'Admin key';
+    $('#gateMsg').textContent = 'Paste the admin key from admin-key.txt.';
     document.querySelector('.testbar').textContent = 'Admin · Payments are still in sandbox test mode';
   }
   $('#filter').innerHTML += ALL.map(s => `<option>${s}</option>`).join('');

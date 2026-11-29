@@ -1,11 +1,10 @@
 // Settings for Caden's Cards.
-// Leave supabaseUrl and supabaseKey empty to stay in TEST MODE (orders saved in this browser only).
-// To go live, paste the two values from Supabase > Project Settings > API:
-//   supabaseUrl = "Project URL", supabaseKey = the "anon" / "publishable" key (it is meant to be public).
-// NEVER paste the "service_role" / "secret" key here.
+// adminPub is the PUBLIC half of Caden's admin key (safe to publish). The private half is in admin-key.txt,
+// which is never uploaded. Empty adminPub = TEST MODE (orders saved in this browser only).
 window.CC_CONFIG = {
-  supabaseUrl: '',
-  supabaseKey: '',
-  // Test-mode admin passcode. Not real security; ignored once the database is connected.
+  adminPub: '989e3fa04f4e95d81217b5afdfb6e0634249ce6c8e8fea8897b4dec45773fb72',
+  // Free public relay servers that store the encrypted order records. No account needed on any of them.
+  relays: ['wss://nos.lol', 'wss://relay.primal.net', 'wss://nostr.mom', 'wss://offchain.pub', 'wss://relay.snort.social'],
+  // Only used in test mode.
   testPasscode: 'caden-test'
 };

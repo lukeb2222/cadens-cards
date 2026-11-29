@@ -1,9 +1,9 @@
 // Order storage for Caden's Cards.
-// LIVE: when config.js has Supabase details, orders go to the shared database (see supabase/schema.sql).
+// LIVE: when config.js has an admin key, orders are shared: customers and Caden see the same orders.
 // TEST: otherwise orders are saved in this browser only, so the whole flow can be tried on one computer.
 window.Orders = (() => {
   const cfg = window.CC_CONFIG || {};
-  const live = !!(cfg.supabaseUrl && cfg.supabaseKey);
+  const live = !!(cfg.adminPub && cfg.relays && cfg.relays.length);
   const STATUSES = ['Paid', 'Packing', 'Shipped', 'Delivered'];
   const norm = id => String(id || '').trim().toUpperCase();
 
@@ -35,48 +35,132 @@ window.Orders = (() => {
     async isAdmin() { return !!sessionStorage.getItem('cc-admin'); }
   };
 
-  /* ---------- live mode: Supabase ---------- */
-  let sbReady;
-  const sb = () => sbReady || (sbReady = new Promise((ok, fail) => {
+  /* ---------- live mode: encrypted records on public relays ----------
+     Each order is one signed record on several free relay servers (the Nostr protocol).
+     - The customer's browser writes the order. Items and total are readable by order number;
+       name, email and payment note are encrypted so only the admin key can read them.
+     - Status changes are records signed with the admin key, so only Caden can make them.
+     Relays are free and best-effort, so every record is written to all of them. */
+  const KIND = 30078, LIB = 'https://cdn.jsdelivr.net/npm/nostr-tools@2.26.1/lib/nostr.bundle.js';
+  const hex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  const unhex = h => Uint8Array.from(h.match(/../g), x => parseInt(x, 16));
+  const timeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+  let libReady, pool;
+  const N = () => libReady || (libReady = new Promise((ok, fail) => {
     const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
-    s.onload = () => ok(window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey));
-    s.onerror = () => fail(new Error('Could not reach the order database.'));
+    s.src = LIB;
+    s.onload = () => { pool = new window.NostrTools.SimplePool(); ok(window.NostrTools); };
+    s.onerror = () => fail(new Error('Could not load the order system.'));
     document.head.appendChild(s);
   }));
-  const shape = r => r && {
-    id: r.id, created: new Date(r.created_at).getTime(), status: r.status, tracking: r.tracking || '', history: r.history || [],
-    items: r.items || [], subtotal: +r.subtotal || 0, shipping: +r.shipping || 0, total: +r.total || 0, payment: r.payment || '',
-    customer: { name: r.customer_name || '', email: r.customer_email || '' }
-  };
-  const ok = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
+  async function publish(ev) {
+    const res = await Promise.allSettled(pool.publish(cfg.relays, ev).map(p => timeout(p, 7000)));
+    if (!res.some(r => r.status === 'fulfilled')) throw new Error('No order server accepted the record.');
+  }
+  async function query(filter) {
+    const n = await N();
+    const got = await Promise.allSettled(cfg.relays.map(r => timeout(pool.querySync([r], filter, { maxWait: 4000 }), 6000)));
+    if (!got.some(g => g.status === 'fulfilled')) throw new Error('Could not reach the order servers.');
+    const seen = new Map();
+    got.forEach(g => g.status === 'fulfilled' && g.value.forEach(e => { if (n.verifyEvent(e)) seen.set(e.id, e); }));
+    return [...seen.values()];
+  }
+  const tag = (e, k) => (e.tags.find(t => t[0] === k) || [])[1] || '';
+  const parse = e => { try { return JSON.parse(e.content); } catch { return null; } };
+  const adminKey = () => sessionStorage.getItem('cc-admin-key');
+  const now = () => Math.floor(Date.now() / 1000);
+
+  // Turn raw records into orders. Earliest order record per number wins; latest admin status wins.
+  function merge(n, orderEvs, statusEvs, sk) {
+    const states = new Map();
+    statusEvs.filter(e => e.pubkey === cfg.adminPub).sort((a, b) => a.created_at - b.created_at)
+      .forEach(e => { const c = parse(e); if (c) states.set(tag(e, 'd').replace('cc-status:', ''), { ...c, at: e.created_at }); });
+    const out = new Map();
+    orderEvs.sort((a, b) => a.created_at - b.created_at).forEach(e => {
+      const c = parse(e), id = tag(e, 'd').replace('cc-order:', '');
+      if (!c || !c.pub || c.pub.id !== id || out.has(id) || tag(e, 'p') !== cfg.adminPub) return;
+      const st = states.get(id) || {};
+      if (st.deleted) return;
+      let priv = {};
+      if (sk && c.enc) { try { priv = JSON.parse(n.nip44.v2.decrypt(c.enc, n.nip44.v2.utils.getConversationKey(unhex(sk), e.pubkey))); } catch {} }
+      const p = c.pub, items = Array.isArray(p.items) ? p.items.slice(0, 100) : [];
+      out.set(id, {
+        id, created: +p.created || e.created_at * 1000, items, subtotal: +p.subtotal || 0, shipping: +p.shipping || 0, total: +p.total || 0,
+        status: st.status || 'Paid', tracking: st.tracking || '', history: st.history || [{ status: 'Paid', at: +p.created || e.created_at * 1000 }],
+        payment: priv.payment || '', customer: priv.customer || { name: '', email: '' }, _at: st.at || 0
+      });
+    });
+    return [...out.values()];
+  }
+  let cache = new Map();
+  async function putState(id, change) {
+    const n = await N(), o = cache.get(id), sk = adminKey();
+    if (!o || !sk) throw new Error('Not signed in.');
+    const history = change.status && change.status !== o.status ? [...o.history, { status: change.status, at: Date.now() }] : o.history;
+    const next = { ...o, ...change, history };
+    const at = Math.max(now(), o._at + 1);
+    await publish(n.finalizeEvent({
+      kind: KIND, created_at: at, tags: [['d', 'cc-status:' + id], ['t', 'cc-status']],
+      content: JSON.stringify({ status: next.status, tracking: next.tracking, history, deleted: !!change.deleted })
+    }, unhex(sk)));
+    next._at = at; cache.set(id, next);
+    return next;
+  }
   const remote = {
-    async all() { return ok(await (await sb()).from('orders').select('*').order('created_at', { ascending: false })).map(shape); },
-    async get(id) { return shape(ok(await (await sb()).rpc('get_order', { p_id: norm(id) }))); },
+    async all() {
+      const n = await N();
+      const [orders, states] = await Promise.all([
+        query({ kinds: [KIND], '#p': [cfg.adminPub], '#t': ['cc-order'], limit: 1000 }),
+        query({ kinds: [KIND], authors: [cfg.adminPub], '#t': ['cc-status'], limit: 1000 })
+      ]);
+      const list = merge(n, orders, states, adminKey()).sort((a, b) => b.created - a.created);
+      cache = new Map(list.map(o => [o.id, o]));
+      return list;
+    },
+    async get(id) {
+      id = norm(id);
+      if (!/^CC-[A-Z0-9]{6}$/.test(id)) return null;
+      const n = await N();
+      const [orders, states] = await Promise.all([
+        query({ kinds: [KIND], '#d': ['cc-order:' + id], '#p': [cfg.adminPub] }),
+        query({ kinds: [KIND], authors: [cfg.adminPub], '#d': ['cc-status:' + id] })
+      ]);
+      return merge(n, orders, states, null)[0] || null;
+    },
     async create(d) {
-      return shape(ok(await (await sb()).rpc('create_order', {
-        p_items: d.items, p_subtotal: d.subtotal, p_shipping: d.shipping, p_total: d.total,
-        p_payment: d.payment || '', p_name: d.customer?.name || '', p_email: d.customer?.email || ''
-      })));
+      const n = await N(), abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', created = Date.now();
+      const rnd = crypto.getRandomValues(new Uint8Array(6));
+      const id = 'CC-' + Array.from(rnd, x => abc[x % abc.length]).join('');
+      const sk = n.generateSecretKey(); // one-time key for this order
+      const pub = { id, created, items: d.items, subtotal: d.subtotal, shipping: d.shipping, total: d.total };
+      const enc = n.nip44.v2.encrypt(JSON.stringify({ payment: d.payment || '', customer: d.customer || {} }), n.nip44.v2.utils.getConversationKey(sk, cfg.adminPub));
+      await publish(n.finalizeEvent({
+        kind: KIND, created_at: now(), tags: [['d', 'cc-order:' + id], ['p', cfg.adminPub], ['t', 'cc-order']],
+        content: JSON.stringify({ pub, enc })
+      }, sk));
+      return { ...pub, status: 'Paid', tracking: '', history: [{ status: 'Paid', at: created }], payment: d.payment, customer: d.customer };
     },
     async update(id, patch) {
-      const row = {};
-      if ('status' in patch) row.status = patch.status;
-      if ('tracking' in patch) row.tracking = patch.tracking;
-      return shape(ok(await (await sb()).from('orders').update(row).eq('id', id).select().single()));
+      const change = {};
+      if ('status' in patch) change.status = patch.status;
+      if ('tracking' in patch) change.tracking = patch.tracking;
+      return putState(id, change);
     },
-    async remove(id) { ok(await (await sb()).from('orders').delete().eq('id', id)); },
+    async remove(id) { await putState(id, { deleted: true }); cache.delete(id); },
     async signIn(email, pass) {
-      const c = await sb();
-      const { error } = await c.auth.signInWithPassword({ email, password: pass });
-      if (error) throw new Error('Wrong email or password.');
-      if (!ok(await c.rpc('is_admin'))) { await c.auth.signOut(); throw new Error('That account is not an admin.'); }
+      const n = await N();
+      let key = String(pass || '').trim().toLowerCase();
+      try { if (key.startsWith('nsec')) key = hex(n.nip19.decode(key).data); } catch { key = ''; }
+      let match = false;
+      try { match = /^[0-9a-f]{64}$/.test(key) && n.getPublicKey(unhex(key)) === cfg.adminPub; } catch {}
+      if (!match) throw new Error('That is not the admin key.');
+      sessionStorage.setItem('cc-admin-key', key);
     },
-    async signOut() { await (await sb()).auth.signOut(); },
+    async signOut() { sessionStorage.removeItem('cc-admin-key'); },
     async isAdmin() {
-      const c = await sb();
-      const { data } = await c.auth.getSession();
-      return data.session ? !!ok(await c.rpc('is_admin')) : false;
+      const key = adminKey();
+      if (!key) return false;
+      return (await N()).getPublicKey(unhex(key)) === cfg.adminPub;
     }
   };
 
