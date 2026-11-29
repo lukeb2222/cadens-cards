@@ -16,17 +16,21 @@
     dark: 'M20 14A9 9 0 1 1 10 4a7 7 0 0 0 10 10z',
     psychic: 'M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z',
     grass: 'M4 20C4 10 10 4 20 4c0 10-6 16-16 16z',
-    dragon: 'M12 2 21 12 12 22 3 12z'
+    dragon: 'M12 2 21 12 12 22 3 12z',
+    fighting: 'M4 9l8-6 8 6-3 11H7z',
+    metal: 'M12 2l8.7 5v10L12 22l-8.7-5V7z',
+    colorless: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z'
   };
 
   /* ---------- card markup ---------- */
-  function cardHTML(p) {
-    const inner = p.image
-      ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">`
+  function cardHTML(p, big) {
+    const src = big ? p.imageLarge || p.image : p.image;
+    const inner = src
+      ? `<img src="${esc(src)}" alt="${esc(p.name)}" loading="lazy" draggable="false">`
       : `<div class="nm">${esc(p.name)}</div>
          <div class="art"><svg viewBox="0 0 24 24"><path d="${GLYPH[p.type] || GLYPH.dragon}"/></svg></div>
          <div class="ft"><span>${esc(p.rarity)}</span><span>${esc(p.num)}</span></div>`;
-    return `<div class="card-wrap"><div class="card t-${p.type}"><div class="face">${inner}</div><div class="holo"></div><div class="glare"></div></div></div>`;
+    return `<div class="card-wrap"><div class="card t-${p.type}"><div class="face ${src ? 'photo' : ''}">${inner}</div><div class="holo"></div><div class="glare"></div></div></div>`;
   }
   function labelHTML(p) {
     return `<div class="label"><div><b>${esc(p.name)}</b><small>${esc(p.set)} · ${esc(p.num)}</small></div><div class="grade ${p.grade === '10' ? 'ten' : ''}">${esc(p.grade)}</div></div>`;
@@ -61,18 +65,11 @@
   const letters = $$('.kinetic .ch');
 
   const fan = $('#fan');
-  const fanCards = [P.find(p => p.featured), ...P.filter(p => !p.featured)].slice(0, 5);
-  const order = [3, 1, 0, 2, 4]; // featured card lands in the middle
-  const slots = [[-78, 6, -22], [-40, -4, -11], [0, -10, 0], [40, -4, 11], [78, 6, 22]];
-  fan.innerHTML = order.map(i => cardHTML(fanCards[i])).join('');
-  $$('.card-wrap', fan).forEach((w, i) => {
-    const [x, y, r] = slots[i];
-    w.style.cssText = `--fx:${x}%;--fy:${y}%;--r:${r}deg;--i:${i};z-index:${i === 2 ? 6 : 5 - Math.abs(i - 2)}`;
-    w.dataset.depth = (1 - Math.abs(i - 2) * 0.3).toFixed(2);
-    $('.card', w).style.setProperty('--o', 0.45);
-    tilt(w, 20);
-    w.addEventListener('pointerleave', () => $('.card', w).style.setProperty('--o', 0.45));
-  });
+  const ringCards = [P.find(p => p.featured) || P[0], ...P.filter(p => !p.featured)].slice(0, 8);
+  fan.innerHTML = `<div class="ring" id="ring">${ringCards.map((p, i) => `<div class="it" style="--i:${i}">${cardHTML(p, true)}<div class="bk"><svg viewBox="30 8 260 188"><use href="#logo"/></svg></div></div>`).join('')}</div>`;
+  const ring = $('#ring');
+  const fitRing = () => ring.style.setProperty('--R', (ring.offsetWidth * 1.38).toFixed(0) + 'px');
+  fitRing(); addEventListener('resize', fitRing);
 
   /* ---------- pointer-driven ambience ---------- */
   const cur = $('.cursor');
@@ -91,13 +88,6 @@
       l.style.transform = k ? `translate(${(-dx * k * 0.12).toFixed(1)}px,${(-dy * k * 0.18 - k * 10).toFixed(1)}px) rotate(${(dx * k * -0.06).toFixed(1)}deg) scale(${(1 + k * 0.16).toFixed(3)})` : '';
       if (!l.parentNode.classList.contains('out')) l.style.color = k > 0.45 ? 'var(--yellow)' : '';
     }
-    // fan parallax
-    const nx = mx / innerWidth - 0.5, ny = my / innerHeight - 0.5;
-    for (const w of fan.children) {
-      const d = +w.dataset.depth;
-      w.style.setProperty('--ox', (nx * 46 * d).toFixed(1) + 'px');
-      w.style.setProperty('--oy', (ny * 34 * d).toFixed(1) + 'px');
-    }
     // sparkle trail when moving fast
     const sp = Math.hypot(mx - lastX, my - lastY);
     if (sp > 14) burst(mx, my, Math.min(4, sp / 14 | 0), 1.6);
@@ -106,7 +96,7 @@
   addEventListener('pointerdown', e => { cur.classList.add('down'); if (!calm) burst(e.clientX, e.clientY, 10, 4); });
   addEventListener('pointerup', () => cur.classList.remove('down'));
   document.addEventListener('pointerover', e => {
-    cur.classList.toggle('on', !!e.target.closest('a,button,.card-wrap,.spin,.pack'));
+    cur.classList.toggle('on', !!e.target.closest('a,button,.card-wrap,.spin,.ring,.pack'));
   });
 
   // magnetic buttons
@@ -121,6 +111,7 @@
   $$('.magnet').forEach(magnet);
 
   /* ---------- sparkle canvas ---------- */
+  const ticks = [];
   const cv = $('#fx'), ctx = cv.getContext('2d');
   const COLORS = ['#35e6ff', '#ff2d4f', '#ffd23f', '#8a5cff', '#f2ecdf', '#3df2c0'];
   let parts = [], dpr = 1;
@@ -155,7 +146,7 @@
     const v = scrollY - lastScroll; lastScroll = scrollY;
     scrollV += (v - scrollV) * 0.15;
     root.style.setProperty('--skew', Math.max(-24, Math.min(24, -scrollV * 1.2)).toFixed(1) + 'deg');
-    spinTick();
+    ticks.forEach(t => t());
     requestAnimationFrame(frame);
   }
 
@@ -163,34 +154,52 @@
   const words = ['Gem mint', '✦', 'Illustration rares', '✦', 'Graded slabs', '✦', 'Sleeved & top-loaded', '✦', 'Shipped fast', '✦', 'Mega pulls', '✦'];
   $('#track').innerHTML = [...words, ...words, ...words, ...words].map(w => `<span>${w}</span>`).join('');
 
-  /* ---------- shop grid ---------- */
+  /* ---------- shop grid (renders in batches so 1,000+ cards stay fast) ---------- */
   const grid = $('#grid');
-  grid.innerHTML = P.map((p, i) => `
-    <article class="slab reveal" data-id="${p.id}" data-type="${p.type}" style="transition-delay:${(i % 4) * 70}ms">
-      ${labelHTML(p)}${cardHTML(p)}
+  function slabEl(p, i) {
+    const s = document.createElement('article');
+    s.className = 'slab reveal'; s.dataset.id = p.id; s.style.transitionDelay = (i % 8) * 45 + 'ms';
+    s.innerHTML = `${labelHTML(p)}${cardHTML(p)}
       <div class="buy"><div class="price">${money(p.price)}<small>${esc(p.cond)} · ${p.stock} left</small></div>
-      <button class="add" data-add="${p.id}">Add +</button></div>
-    </article>`).join('');
-  $$('.slab', grid).forEach(s => {
+      <button class="add" data-add="${p.id}">Add +</button></div>`;
     tilt($('.card-wrap', s));
     s.addEventListener('pointermove', e => {
       const r = s.getBoundingClientRect();
       s.style.setProperty('--lx', e.clientX - r.left + 'px');
       s.style.setProperty('--ly', e.clientY - r.top + 'px');
     });
-  });
+    return s;
+  }
   const types = ['all', ...new Set(P.map(p => p.type))];
-  const chips = $('#chips');
+  const chips = $('#chips'), more = $('#more'), search = $('#search'), sort = $('#sort');
+  const PAGE = 24;
+  const view = { type: 'all', q: '', limit: PAGE };
+  let list = [], rendered = 0;
   chips.innerHTML = types.map((t, i) => `<button class="chip ${i ? '' : 'active'}" data-t="${t}">${t}</button>`).join('');
+  function applyView(reset) {
+    if (reset) {
+      const q = view.q.trim().toLowerCase();
+      list = P.filter(p => (view.type === 'all' || p.type === view.type) && (!q || (p.name + ' ' + p.set).toLowerCase().includes(q)));
+      if (sort.value !== 'featured') list.sort((a, b) => (a.price - b.price) * (sort.value === 'low' ? 1 : -1));
+      grid.innerHTML = ''; rendered = 0; view.limit = PAGE;
+    }
+    const frag = document.createDocumentFragment(), fresh = [], end = Math.min(view.limit, list.length);
+    for (; rendered < end; rendered++) { const el = slabEl(list[rendered], fresh.length); fresh.push(el); frag.appendChild(el); }
+    grid.appendChild(frag);
+    requestAnimationFrame(() => requestAnimationFrame(() => fresh.forEach(el => el.classList.add('in'))));
+    $('#count').textContent = list.length ? `Showing ${rendered} of ${list.length} cards` : 'No cards match that search.';
+    more.hidden = rendered >= list.length;
+    more.textContent = `Show more · ${list.length - rendered} left`;
+  }
   chips.addEventListener('click', e => {
     const b = e.target.closest('.chip'); if (!b) return;
     $$('.chip', chips).forEach(c => c.classList.toggle('active', c === b));
-    $$('.slab', grid).forEach(s => {
-      const show = b.dataset.t === 'all' || s.dataset.type === b.dataset.t;
-      s.classList.toggle('hide', !show);
-      if (show) { s.classList.remove('in'); requestAnimationFrame(() => requestAnimationFrame(() => s.classList.add('in'))); }
-    });
+    view.type = b.dataset.t; applyView(true);
   });
+  let st; search.addEventListener('input', () => { clearTimeout(st); st = setTimeout(() => { view.q = search.value; applyView(true); }, 140); });
+  sort.addEventListener('change', () => applyView(true));
+  more.addEventListener('click', () => { view.limit += PAGE; applyView(); });
+  applyView(true);
 
   /* ---------- vault: drag to spin ---------- */
   const feat = P.find(p => p.featured) || P[0];
@@ -199,34 +208,43 @@
   $('#vaultSpecs').innerHTML = [['Grade', feat.grade], ['Condition', feat.cond], ['Price', money(feat.price)]].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
   const vaultAdd = $('#vaultAdd'); vaultAdd.textContent = `Add to cart · ${money(feat.price)}`; vaultAdd.dataset.add = feat.id;
   const spin = $('#spin');
-  spin.innerHTML = `<div class="side front">${labelHTML(feat)}${cardHTML(feat)}</div><div class="side back"><svg viewBox="30 8 260 188"><use href="#logo"/></svg></div>`;
-  let ay = -18, ax = 6, vy = 0, dragging = false, px0 = 0, py0 = 0, idle = 0;
-  spin.addEventListener('pointerdown', e => { dragging = true; px0 = e.clientX; py0 = e.clientY; spin.setPointerCapture(e.pointerId); });
-  spin.addEventListener('pointermove', e => {
-    if (!dragging) return;
-    vy = (e.clientX - px0) * 0.5; ay += vy; ax = Math.max(-25, Math.min(25, ax - (e.clientY - py0) * 0.25));
-    px0 = e.clientX; py0 = e.clientY; idle = 0;
-  });
-  const drop = () => dragging = false;
-  spin.addEventListener('pointerup', drop); spin.addEventListener('pointercancel', drop);
-  function spinTick() {
-    if (!dragging) {
-      ay += vy; vy *= 0.94; idle++;
-      if (idle > 90 && !calm) { ay += 0.25; ax += (6 - ax) * 0.02; }
-    }
-    spin.style.setProperty('--ay', ay.toFixed(2) + 'deg');
-    spin.style.setProperty('--ax', ax.toFixed(2) + 'deg');
-    const c = $('.card', spin), t = ((ay % 360) + 360) % 360;
+  spin.innerHTML = `<div class="side front">${labelHTML(feat)}${cardHTML(feat, true)}</div><div class="side back"><svg viewBox="30 8 260 188"><use href="#logo"/></svg></div>`;
+  function spinner(el, { ay = 0, ax = 6, auto = 0.25, rest = 6, each }) {
+    let vy = 0, dragging = false, px0 = 0, py0 = 0, idle = 999;
+    el.addEventListener('pointerdown', e => { dragging = true; px0 = e.clientX; py0 = e.clientY; el.setPointerCapture(e.pointerId); });
+    el.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      vy = (e.clientX - px0) * 0.5; ay += vy; ax = Math.max(-25, Math.min(25, ax - (e.clientY - py0) * 0.25));
+      px0 = e.clientX; py0 = e.clientY; idle = 0;
+    });
+    const drop = () => dragging = false;
+    el.addEventListener('pointerup', drop); el.addEventListener('pointercancel', drop);
+    return () => {
+      if (!dragging) {
+        ay += vy; vy *= 0.94; idle++;
+        if (idle > 90 && !calm) { ay += auto; ax += (rest - ax) * 0.02; }
+      }
+      el.style.setProperty('--ay', ay.toFixed(2) + 'deg');
+      el.style.setProperty('--ax', ax.toFixed(2) + 'deg');
+      each(ay, ax);
+    };
+  }
+  const shine = (c, deg, ax) => {
+    const t = ((deg % 360) + 360) % 360;
     c.style.setProperty('--mx', (t / 3.6).toFixed(1) + '%');
     c.style.setProperty('--my', (50 + ax * 2).toFixed(1) + '%');
-  }
+  };
+  const spinCard = $('.card', spin);
+  ticks.push(spinner(spin, { ay: -18, each: (ay, ax) => shine(spinCard, ay, ax) }));
+  const ringFaces = $$('.card', ring);
+  ticks.push(spinner(ring, { ay: 0, ax: -8, rest: -8, auto: -0.22, each: (ay, ax) => ringFaces.forEach((c, i) => shine(c, ay * 2 + i * 45, ax)) }));
 
   /* ---------- rip a pack ---------- */
   const pack = $('#pack'), packCard = $('#packCard'), ripResult = $('#ripResult');
   let ripping = false, rip = 0, pulled = null;
   function newPack() {
     pulled = P[Math.random() * P.length | 0];
-    packCard.innerHTML = cardHTML(pulled); tilt($('.card-wrap', packCard));
+    packCard.innerHTML = cardHTML(pulled, true); tilt($('.card-wrap', packCard));
     rip = 0; pack.style.setProperty('--rip', 0); pack.classList.remove('open'); ripResult.classList.remove('show');
   }
   newPack();
@@ -265,7 +283,7 @@
     $('#cartCount').textContent = ids.reduce((s, id) => s + cart[id], 0);
     $('#cartItems').innerHTML = ids.length ? ids.map(id => {
       const p = byId(id);
-      return `<div class="item"><div class="thumb t-${p.type}"></div>
+      return `<div class="item"><div class="thumb t-${p.type}"${p.image ? ` style="background:url('${esc(p.image)}') center/cover;border:0"` : ''}></div>
         <div><b>${esc(p.name)}</b><small>${esc(p.set)} · ${esc(p.cond)}</small>
         <div class="qty"><button data-q="-1" data-id="${id}" aria-label="Remove one">−</button>${cart[id]}<button data-q="1" data-id="${id}" aria-label="Add one">+</button></div></div>
         <div class="p">${money(p.price * cart[id])}</div></div>`;
@@ -304,9 +322,15 @@
   addEventListener('keydown', e => { if (e.key === 'Escape') { openCart(false); $('#modal').classList.remove('show'); } });
 
   /* ---------- sandbox checkout ---------- */
-  function orderDone(id) {
+  function orderDone(payment) {
+    const order = Orders.create({
+      items: Object.entries(cart).map(([id, q]) => { const p = byId(id); return { id, name: p.name, set: p.set, qty: q, price: p.price }; }),
+      subtotal: subtotal(), shipping: shipping(), total: total(), payment,
+      customer: { name: $('#custName').value.trim(), email: $('#custEmail').value.trim() }
+    });
     cart = {}; renderCart(); openCart(false);
-    $('#orderId').textContent = id;
+    $('#orderId').textContent = order.id;
+    $('#trackLink').href = 'track.html?order=' + order.id;
     const m = $('#modal'); m.classList.add('show'); m.setAttribute('aria-hidden', 'false');
     if (!calm) for (let i = 0; i < 6; i++) setTimeout(() => burst(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * (0.25 + Math.random() * 0.4), 40, 8), i * 160);
   }
@@ -327,14 +351,14 @@
           items: Object.entries(cart).map(([id, q]) => ({ name: byId(id).name, quantity: String(q), unit_amount: { currency_code: 'USD', value: byId(id).price.toFixed(2) } }))
         }]
       }),
-      onApprove: (d, actions) => actions.order.capture().then(o => orderDone(o.id)),
+      onApprove: (d, actions) => actions.order.capture().then(o => orderDone('PayPal sandbox ' + o.id)),
       onError: () => toast('Sandbox payment did not go through')
     }).render('#paypal-buttons').catch(() => document.body.classList.add('no-pp'));
   };
   $('#simPay').addEventListener('click', () => {
     if (!Object.keys(cart).length) return;
     const b = $('#simPay'); b.textContent = 'Processing test payment…'; b.disabled = true;
-    setTimeout(() => { b.textContent = 'Simulate test payment'; b.disabled = false; orderDone('TEST-' + Math.random().toString(36).slice(2, 10).toUpperCase()); }, 1100);
+    setTimeout(() => { b.textContent = 'Simulate test payment'; b.disabled = false; orderDone('Simulated test payment'); }, 1100);
   });
   $('#modalClose').addEventListener('click', () => $('#modal').classList.remove('show'));
 

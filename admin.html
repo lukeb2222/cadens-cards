@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin — Caden's Cards</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Chakra+Petch:ital,wght@1,700&family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="page">
+<div class="spot" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+<div class="testbar">TEST MODE · Admin shows orders placed in this browser only</div>
+<header class="nav">
+  <a href="index.html" class="brand" aria-label="Caden's Cards home"><img src="logo.svg" alt="Caden's Cards"></a>
+  <nav><a href="index.html#shop">Shop</a><a href="track.html">Track order</a><a href="#" id="lock" hidden>Lock</a></nav>
+</header>
+<main class="wide">
+  <section id="gate" class="narrow">
+    <p class="eyebrow">Caden only</p>
+    <h1 class="page-title">Admin</h1>
+    <form class="lookup" id="gateForm">
+      <input id="pass" type="password" placeholder="Passcode" aria-label="Passcode" autocomplete="off" required>
+      <button class="btn">Unlock</button>
+    </form>
+    <p class="hint" id="gateMsg">Test passcode is set at the top of admin.js.</p>
+  </section>
+  <section id="dash" hidden>
+    <p class="eyebrow">Admin dashboard</p>
+    <h1 class="page-title">Orders</h1>
+    <div class="stats" id="stats"></div>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Search order number, name or email…" aria-label="Search orders">
+      <select id="filter" aria-label="Filter by status"><option value="">All statuses</option></select>
+    </div>
+    <div class="table-wrap"><table class="orders">
+      <thead><tr><th>Order</th><th>Placed</th><th>Customer</th><th>Items</th><th>Total</th><th>Status</th><th>Tracking no.</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <p class="empty" id="none" hidden>No orders yet. Place a test order on the shop and it will show up here.</p>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script src="orders.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

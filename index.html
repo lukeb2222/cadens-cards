@@ -34,6 +34,7 @@
     <a href="#shop">Shop</a>
     <a href="#vault">The Vault</a>
     <a href="#rip">Rip a pack</a>
+    <a href="track.html">Track order</a>
   </nav>
   <button class="cart-btn magnet" id="cartBtn" aria-label="Open cart">Cart <span id="cartCount">0</span></button>
 </header>
@@ -48,7 +49,7 @@
         <a href="#shop" class="btn magnet">Shop the binder</a>
         <a href="#rip" class="btn ghost magnet">Rip a pack</a>
       </div>
-      <p class="hint">Move your mouse — everything here catches the light.</p>
+      <p class="hint">Drag the cards to spin them — everything here catches the light.</p>
     </div>
     <div class="fan" id="fan" aria-hidden="true"></div>
   </section>
@@ -58,9 +59,19 @@
   <section class="shop" id="shop">
     <div class="sec-head reveal">
       <h2>The binder</h2>
-      <div class="chips" id="chips"></div>
+      <div class="tools">
+        <input id="search" type="search" placeholder="Search cards or sets…" aria-label="Search cards">
+        <select id="sort" aria-label="Sort cards">
+          <option value="featured">Featured</option>
+          <option value="low">Price: low to high</option>
+          <option value="high">Price: high to low</option>
+        </select>
+      </div>
     </div>
+    <div class="chips reveal" id="chips"></div>
+    <p class="count mono" id="count"></p>
     <div class="grid" id="grid"></div>
+    <div class="more-wrap"><button class="btn ghost magnet" id="more">Show more</button></div>
   </section>
 
   <section class="vault" id="vault">
@@ -102,7 +113,7 @@
 <footer class="foot">
   <svg class="foot-logo"><use href="#logo"/></svg>
   <p>Caden's Cards is an independent seller and is not affiliated with, sponsored or endorsed by Nintendo, Creatures Inc., GAME FREAK or The Pokémon Company. Pokémon and card names are trademarks of their owners.</p>
-  <p class="mono">Checkout is in sandbox test mode.</p>
+  <p class="mono">Checkout is in sandbox test mode. · <a href="track.html">Track an order</a> · <a href="admin.html">Admin</a></p>
 </footer>
 
 <aside class="drawer" id="drawer" aria-label="Cart" aria-hidden="true">
@@ -115,6 +126,10 @@
     <div class="row"><span>Subtotal</span><b id="subT"></b></div>
     <div class="row"><span>Shipping</span><b id="shipT"></b></div>
     <div class="row total"><span>Total</span><b id="totT"></b></div>
+    <div class="cust">
+      <input id="custName" placeholder="Your name" aria-label="Your name" autocomplete="name">
+      <input id="custEmail" type="email" placeholder="Email for order updates" aria-label="Email" autocomplete="email">
+    </div>
     <p class="sandbox-note">Sandbox mode — pay with a PayPal sandbox account, or run a simulated test order.</p>
     <div id="paypal-buttons"></div>
     <button class="btn sim" id="simPay">Simulate test payment</button>
@@ -126,13 +141,17 @@
   <div class="modal-card">
     <p class="eyebrow">Test order confirmed</p>
     <h3>Gem mint. 10/10.</h3>
-    <p>Order <b id="orderId"></b> went through the sandbox. No money moved.</p>
-    <button class="btn" id="modalClose">Keep browsing</button>
+    <p>Your order number — save it to track your order:</p>
+    <div class="order-no" id="orderId"></div>
+    <p>This went through the sandbox. No money moved.</p>
+    <a class="btn" id="trackLink" href="track.html">Track order</a>
+    <button class="btn line-btn" id="modalClose">Keep browsing</button>
   </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="products.js"></script>
+<script src="orders.js"></script>
 <script src="app.js"></script>
 <script src="https://www.paypal.com/sdk/js?client-id=sb&currency=USD&components=buttons" async onload="window.mountPayPal&&mountPayPal()" onerror="document.body.classList.add('no-pp')"></script>
 </body>
