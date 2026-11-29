@@ -353,3 +353,11 @@ main.wide>section.narrow{max-width:760px}
 .ask p:not(.eyebrow){color:var(--dim);max-width:34rem}
 .count a{color:var(--cyan);text-decoration:underline;text-underline-offset:3px}
 @media (max-width:600px){.req-form{grid-template-columns:1fr}}
+
+/* ---------- admin: cards to ship ---------- */
+.ship-item{display:flex;align-items:center;gap:.8rem;min-width:230px}
+.ship-item+.ship-item{margin-top:.7rem;padding-top:.7rem;border-top:1px dashed rgba(242,236,223,.14)}
+.ship-item img{display:block;width:64px;aspect-ratio:5/7;object-fit:cover;border-radius:5px;box-shadow:0 6px 14px -6px #000;transition:transform .25s cubic-bezier(.2,1.3,.3,1);transform-origin:left center}
+.ship-item a:hover img{transform:scale(2.6);position:relative;z-index:5}
+.ship-item .no-pic{display:grid;place-items:center;width:64px;aspect-ratio:5/7;border-radius:5px;border:1px dashed rgba(242,236,223,.3);font-family:var(--mono);font-size:.55rem;color:var(--dim);text-align:center}
+.table-wrap{overflow-y:visible}

@@ -8,6 +8,16 @@
   const ALL = [...Orders.STATUSES, 'Cancelled'];
   const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2400); };
   let orders = [], reqs = [];
+  // Card pictures for the "what to ship" column: looked up from the shop's product list by card id.
+  const CATALOG = new Map((window.PRODUCTS || []).map(p => [p.id, p]));
+  const safeUrl = u => (/^https:\/\/[^\s"'<>]+$/.test(u || '') ? u : '');
+  const shipItem = i => {
+    const p = CATALOG.get(i.id) || {};
+    const img = safeUrl(p.image) || safeUrl(i.image), big = safeUrl(p.imageLarge) || img;
+    const detail = [i.set || p.set, i.num || p.num].filter(Boolean).join(' · ');
+    return `<div class="ship-item">${img ? `<a href="${esc(big)}" target="_blank" rel="noopener" title="Open full-size picture"><img src="${esc(img)}" alt="${esc(i.name)}" loading="lazy"></a>` : '<span class="no-pic">No picture</span>'}
+      <div><b>${esc(i.qty)} × ${esc(i.name)}</b><small>${esc(detail)}</small></div></div>`;
+  };
   const RALL = [...Requests.STATUSES, 'Closed'];
 
   if (Orders.live) {
@@ -45,7 +55,7 @@
       <td><a class="oid" href="track.html?order=${encodeURIComponent(o.id)}" target="_blank" rel="noopener">${esc(o.id)}</a></td>
       <td>${when(o.created)}</td>
       <td>${esc(o.customer?.name || '—')}<small>${esc(o.customer?.email || '')}</small></td>
-      <td>${o.items.map(i => `${esc(i.qty)} × ${esc(i.name)}`).join('<br>')}</td>
+      <td>${o.items.map(shipItem).join('')}</td>
       <td><b>${money(o.total)}</b><small>${esc(o.payment || '')}</small></td>
       <td><select class="st s-${esc(o.status)}" aria-label="Status for ${esc(o.id)}">${ALL.map(s => `<option ${s === o.status ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
       <td><input class="trk-in" value="${esc(o.tracking)}" placeholder="Add tracking no." aria-label="Tracking number for ${esc(o.id)}"></td>

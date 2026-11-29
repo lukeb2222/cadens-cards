@@ -326,7 +326,7 @@
     let order;
     try {
       order = await Orders.create({
-      items: Object.entries(cart).map(([id, q]) => { const p = byId(id); return { id, name: p.name, set: p.set, qty: q, price: p.price }; }),
+      items: Object.entries(cart).map(([id, q]) => { const p = byId(id); return { id, name: p.name, set: p.set, num: p.num, image: p.image, qty: q, price: p.price }; }),
       subtotal: subtotal(), shipping: shipping(), total: total(), payment,
       customer: { name: $('#custName').value.trim(), email: $('#custEmail').value.trim() }
       });
